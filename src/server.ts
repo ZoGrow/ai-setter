@@ -49,9 +49,28 @@ export function parseInbound(b: Record<string, any>): InboundEvent | null {
   };
 }
 
+/** JSON.parse, or for broken GHL bodies, pull out the contact id and treat the rest of the message field as text. */
+export function lenientJson(raw: string): Record<string, unknown> {
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    const contact = raw.match(/"contact_?[iI]d"\s*:\s*"([^"]+)"/);
+    const msg = raw.match(/"message"\s*:\s*"([\s\S]*)"\s*\}?\s*$/);
+    if (!contact) return {};
+    return { contact_id: contact[1], message: msg ? msg[1].replace(/"\s*,?\s*$/, "") : undefined };
+  }
+}
+
 export function buildServer(cfg: Config, store: Store, setter: Setter) {
   const app = express();
-  app.use(express.json({ limit: "256kb" }));
+  // GHL pastes {{message.body}} into the JSON raw, so a text containing quotes or line breaks
+  // produces invalid JSON. Read the body as text and fall back to a lenient parse.
+  app.use(express.text({ type: ["application/json", "text/*"], limit: "256kb" }));
+  app.use((req, _res, next) => {
+    if (typeof req.body === "string") req.body = lenientJson(req.body);
+    next();
+  });
   app.use(express.urlencoded({ extended: true }));
 
   app.get("/health", (_req, res) => res.json({ ok: true, dryRun: cfg.DRY_RUN }));

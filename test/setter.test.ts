@@ -224,3 +224,14 @@ describe("conversation flow", () => {
     expect(ghl.sent).toHaveLength(0);
   });
 });
+
+describe("lenientJson", async () => {
+  const { lenientJson } = await import("../src/server.js");
+  it("parses normal JSON", () => {
+    expect(lenientJson('{"contact_id":"c1","message":"hi"}')).toEqual({ contact_id: "c1", message: "hi" });
+  });
+  it("recovers a GHL body broken by quotes and line breaks in the text", () => {
+    const raw = '{\n  "contact_id": "c1",\n  "message": "can we do "thursday"\nat 3?"\n}';
+    expect(lenientJson(raw)).toEqual({ contact_id: "c1", message: 'can we do "thursday"\nat 3?' });
+  });
+});
