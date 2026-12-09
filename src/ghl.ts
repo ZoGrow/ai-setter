@@ -8,6 +8,7 @@ export interface Contact {
   timezone?: string;
   tags: string[];
   dnd?: boolean;
+  dateAdded?: string; // when the lead was created in GHL
 }
 
 export interface Appointment {

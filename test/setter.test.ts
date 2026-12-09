@@ -29,7 +29,7 @@ function setup(over: Record<string, string> = {}) {
   claude = new ScriptedClaude();
   clock = NOW;
   setter = new Setter(cfg, store, ghl, new ClaudeAgent(cfg, claude.create), () => {}, () => clock);
-  ghl.contacts.set("c1", { id: "c1", firstName: "John", phone: "+15550001111", timezone: "America/Chicago", tags: [] });
+  ghl.contacts.set("c1", { id: "c1", firstName: "John", phone: "+15550001111", timezone: "America/Chicago", tags: [], dateAdded: "2026-12-02T10:00:00Z" });
   ghl.appointments.push({
     id: "appt1",
     calendarId: "calA",
@@ -330,7 +330,7 @@ describe("moved into the reschedule stage", () => {
   });
 
   it("the stage poller hands newly moved leads to the AI, but never blasts leads already in the stage at startup", async () => {
-    ghl.contacts.set("c2", { id: "c2", firstName: "Amy", timezone: "America/Chicago", tags: [] });
+    ghl.contacts.set("c2", { id: "c2", firstName: "Amy", timezone: "America/Chicago", tags: [], dateAdded: "2026-12-01T08:00:00Z" });
     ghl.appointments.push({ id: "appt2", calendarId: "calA", contactId: "c2", appointmentStatus: "noshow", startTime: "2026-12-08T11:00:00-06:00" });
     ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
 
@@ -367,9 +367,9 @@ describe("default mode (no stage needed)", () => {
 
 describe("kickoff a stage", () => {
   it("follows up with everyone in the stage who passes the checks, one at a time", async () => {
-    ghl.contacts.set("c2", { id: "c2", firstName: "Amy", timezone: "America/Chicago", tags: [] });
+    ghl.contacts.set("c2", { id: "c2", firstName: "Amy", timezone: "America/Chicago", tags: [], dateAdded: "2026-12-01T08:00:00Z" });
     ghl.appointments.push({ id: "appt2", calendarId: "calA", contactId: "c2", appointmentStatus: "noshow", startTime: "2026-12-08T11:00:00-06:00" });
-    ghl.contacts.set("c3", { id: "c3", firstName: "Closed Carl", timezone: "America/Chicago", tags: [] });
+    ghl.contacts.set("c3", { id: "c3", firstName: "Closed Carl", timezone: "America/Chicago", tags: [], dateAdded: "2026-12-01T08:00:00Z" });
     ghl.appointments.push({ id: "appt3", calendarId: "calA", contactId: "c3", appointmentStatus: "noshow", startTime: "2026-12-08T12:00:00-06:00" });
     ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
     ghl.opportunities.set("c2", [{ id: "o2", pipelineStageId: "s-resched", status: "open" }]);
@@ -398,7 +398,10 @@ describe("kickoff a stage", () => {
 
 describe("kickoff safety", () => {
   it("refuses to queue a huge list and queues nothing", async () => {
-    for (let i = 0; i < 20; i++) ghl.opportunities.set(`x${i}`, [{ id: `ox${i}`, pipelineStageId: "s-resched", status: "open" }]);
+    for (let i = 0; i < 20; i++) {
+      ghl.contacts.set(`x${i}`, { id: `x${i}`, tags: [], dateAdded: "2026-12-03T10:00:00Z" });
+      ghl.opportunities.set(`x${i}`, [{ id: `ox${i}`, pipelineStageId: "s-resched", status: "open" }]);
+    }
     await expect(setter.kickoffStage(["reschedule"])).rejects.toThrow(/refusing/);
     expect(store.dueReplies(clock + 3_600_000)).toHaveLength(0);
   });
@@ -438,5 +441,27 @@ describe("GHL opportunity search filters", () => {
     } finally {
       globalThis.fetch = orig;
     }
+  });
+});
+
+describe("this month's leads only", () => {
+  it("ignores a lead created last month, even if they ask to reschedule", async () => {
+    ghl.contacts.set("c1", { id: "c1", firstName: "John", timezone: "America/Chicago", tags: [], dateAdded: "2026-11-28T10:00:00Z" });
+    await textIn("can we reschedule?");
+    expect(claude.requests).toHaveLength(0);
+    expect(ghl.sent).toHaveLength(0);
+  });
+
+  it("ignores a lead with no created date", async () => {
+    ghl.contacts.set("c1", { id: "c1", firstName: "John", timezone: "America/Chicago", tags: [] });
+    await textIn("can we reschedule?");
+    expect(ghl.sent).toHaveLength(0);
+  });
+
+  it("leaves older leads out of a stage follow-up", async () => {
+    ghl.contacts.set("old", { id: "old", tags: [], dateAdded: "2026-10-01T10:00:00Z" });
+    ghl.opportunities.set("old", [{ id: "oo", pipelineStageId: "s-resched", status: "open" }]);
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
+    expect((await setter.previewStage(["reschedule"])).map((l) => l.id)).toEqual(["c1"]);
   });
 });

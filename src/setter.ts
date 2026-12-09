@@ -161,7 +161,22 @@ export class Setter {
         if (contactId) contacts.add(contactId);
       }
     }
-    return contacts;
+    if (!this.cfg.ONLY_THIS_MONTHS_LEADS) return contacts;
+    const recent = new Set<string>();
+    for (const id of contacts) {
+      const c = await this.ghl.getContact(id).catch(() => null);
+      if (c && this.isThisMonthsLead(c)) recent.add(id);
+    }
+    return recent;
+  }
+
+  /** True if the lead was created in GHL this calendar month (business time zone). Unknown date = no. */
+  isThisMonthsLead(contact: Contact): boolean {
+    if (!this.cfg.ONLY_THIS_MONTHS_LEADS) return true;
+    if (!contact.dateAdded) return false;
+    const added = DateTime.fromISO(contact.dateAdded, { zone: this.cfg.BUSINESS_TIMEZONE });
+    const monthStart = DateTime.fromMillis(this.clock(), { zone: this.cfg.BUSINESS_TIMEZONE }).startOf("month");
+    return added.isValid && added >= monthStart;
   }
 
   /** Lists who a kickoff would text, by name, without queuing anything. */
@@ -227,6 +242,12 @@ export class Setter {
     if (contact.dnd) {
       this.store.update(contactId, { status: "ignored" }, now);
       this.log("skipped: contact is DND", { contactId });
+      return;
+    }
+
+    if (!this.isThisMonthsLead(contact)) {
+      this.store.update(contactId, { status: "ignored" }, now);
+      this.log("skipped: lead wasn't created this month", { contactId, dateAdded: contact.dateAdded });
       return;
     }
 
