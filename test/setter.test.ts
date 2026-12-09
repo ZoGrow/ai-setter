@@ -235,3 +235,37 @@ describe("lenientJson", async () => {
     expect(lenientJson(raw)).toEqual({ contact_id: "c1", message: 'can we do "thursday"\nat 3?' });
   });
 });
+
+describe("pipeline stage gate", () => {
+  beforeEach(() => setup({ RESCHEDULE_STAGE_NAMES: "reschedule" }));
+
+  it("replies to leads in the reschedule stage", async () => {
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
+    claude.queue({ tool: "find_open_time", input: {} }, { text: "Hey John, we can do today at 3 PM CST, does that work?" });
+    await textIn("can we reschedule?");
+    expect(ghl.sent).toHaveLength(1);
+  });
+
+  it("stays silent for leads in other stages", async () => {
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-new", status: "open" }]);
+    await textIn("can we reschedule?");
+    expect(claude.requests).toHaveLength(0);
+    expect(ghl.sent).toHaveLength(0);
+    expect(store.get("c1")!.status).toBe("ignored");
+  });
+
+  it("stays silent for closed (won) clients even if also in the reschedule stage", async () => {
+    ghl.opportunities.set("c1", [
+      { id: "o1", pipelineStageId: "s-resched", status: "open" },
+      { id: "o2", pipelineStageId: "s-closed", status: "won" },
+    ]);
+    await textIn("can we reschedule?");
+    expect(ghl.sent).toHaveLength(0);
+  });
+
+  it("stays silent when opportunities can't be read (e.g. missing scope)", async () => {
+    ghl.opportunitiesError = true;
+    await textIn("can we reschedule?");
+    expect(ghl.sent).toHaveLength(0);
+  });
+});

@@ -29,6 +29,19 @@ export interface ThreadMessage {
   messageType?: string;
 }
 
+export interface Opportunity {
+  id: string;
+  pipelineId?: string;
+  pipelineStageId?: string;
+  status?: string; // open | won | lost | abandoned
+}
+
+export interface Pipeline {
+  id: string;
+  name: string;
+  stages: { id: string; name: string }[];
+}
+
 /** Free slots keyed by date (YYYY-MM-DD) -> ISO timestamps. */
 export type FreeSlots = Record<string, string[]>;
 
@@ -39,6 +52,8 @@ export interface GhlApi {
   getAppointment(eventId: string): Promise<Appointment>;
   getConversationMessages(conversationId: string, limit?: number): Promise<ThreadMessage[]>;
   findConversationId(contactId: string): Promise<string | null>;
+  getOpportunities(contactId: string): Promise<Opportunity[]>;
+  getPipelines(): Promise<Pipeline[]>;
   getFreeSlots(calendarId: string, startMs: number, endMs: number, timezone: string): Promise<FreeSlots>;
   moveAppointment(eventId: string, startIso: string): Promise<Appointment>;
   sendSms(contactId: string, message: string): Promise<{ messageId?: string }>;
@@ -122,6 +137,20 @@ export class GhlClient implements GhlApi {
       query: { locationId: this.cfg.GHL_LOCATION_ID, contactId, limit: 1 },
     });
     return r.conversations?.[0]?.id ?? null;
+  }
+
+  async getOpportunities(contactId: string): Promise<Opportunity[]> {
+    const r = await this.req<{ opportunities?: Opportunity[] }>("GET", `/opportunities/search`, {
+      query: { locationId: this.cfg.GHL_LOCATION_ID, contactId, status: "all", limit: 100 },
+    });
+    return r.opportunities ?? [];
+  }
+
+  async getPipelines(): Promise<Pipeline[]> {
+    const r = await this.req<{ pipelines?: Pipeline[] }>("GET", `/opportunities/pipelines`, {
+      query: { locationId: this.cfg.GHL_LOCATION_ID },
+    });
+    return (r.pipelines ?? []).map((p) => ({ ...p, stages: p.stages ?? [] }));
   }
 
   async getFreeSlots(calendarId: string, startMs: number, endMs: number, timezone: string): Promise<FreeSlots> {

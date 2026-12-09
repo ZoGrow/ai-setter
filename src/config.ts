@@ -47,6 +47,14 @@ const schema = z.object({
   MAX_AI_REPLIES: z.coerce.number().default(8),
   // Seconds to wait after an inbound text before replying, so several quick texts get one answer.
   REPLY_DEBOUNCE_SECONDS: z.coerce.number().default(15),
+  // Only reply to contacts with an OPEN opportunity in one of these pipeline stages (names, case-insensitive),
+  // e.g. "Reschedule,No Show". Leave empty to skip the stage check. Needs the opportunities.readonly scope.
+  RESCHEDULE_STAGE_NAMES: csv(),
+  // Never reply to contacts with a won (closed) opportunity. Needs the opportunities.readonly scope.
+  SKIP_WON_CLIENTS: z
+    .string()
+    .default("true")
+    .transform((v) => v.toLowerCase() !== "false"),
   // Contacts with any of these tags are never answered by the AI.
   PAUSE_TAGS: csv("ai-pause,ai-handoff"),
 

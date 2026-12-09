@@ -128,6 +128,13 @@ export class Setter {
       return;
     }
 
+    const gate = await this.pipelineGate(contactId);
+    if (gate) {
+      this.store.update(contactId, { status: "ignored" }, now);
+      this.log(`skipped: ${gate}`, { contactId });
+      return;
+    }
+
     const appt = await this.findAppointment(contactId);
     if (!appt) {
       this.store.update(contactId, { status: "ignored", appointment_id: null, calendar_id: null }, now);
@@ -159,6 +166,43 @@ export class Setter {
       const cur = this.store.get(contactId)!;
       this.store.update(contactId, { ai_replies: cur.ai_replies + 1 });
     }
+  }
+
+  private stageCache: { at: number; ids: Set<string> } | null = null;
+
+  /** Ids of the pipeline stages named in RESCHEDULE_STAGE_NAMES (cached 10 minutes). */
+  private async rescheduleStageIds(): Promise<Set<string>> {
+    const now = this.clock();
+    if (this.stageCache && now - this.stageCache.at < 600_000) return this.stageCache.ids;
+    const wanted = this.cfg.RESCHEDULE_STAGE_NAMES.map((n) => n.trim().toLowerCase());
+    const ids = new Set<string>();
+    for (const p of await this.ghl.getPipelines()) {
+      for (const st of p.stages) if (wanted.includes(st.name.trim().toLowerCase())) ids.add(st.id);
+    }
+    if (ids.size === 0) this.log("warning: no pipeline stage matches RESCHEDULE_STAGE_NAMES", { names: this.cfg.RESCHEDULE_STAGE_NAMES });
+    this.stageCache = { at: now, ids };
+    return ids;
+  }
+
+  /** Returns a reason to stay silent, or null if the contact may be answered. Fails closed on API errors. */
+  async pipelineGate(contactId: string): Promise<string | null> {
+    const needStage = this.cfg.RESCHEDULE_STAGE_NAMES.length > 0;
+    if (!needStage && !this.cfg.SKIP_WON_CLIENTS) return null;
+    let opps;
+    try {
+      opps = await this.ghl.getOpportunities(contactId);
+    } catch (e) {
+      return `could not read opportunities (${String(e)}); staying silent to be safe`;
+    }
+    if (this.cfg.SKIP_WON_CLIENTS && opps.some((o) => (o.status ?? "").toLowerCase() === "won")) {
+      return "contact is a closed (won) client";
+    }
+    if (needStage) {
+      const ids = await this.rescheduleStageIds();
+      const inStage = opps.some((o) => (o.status ?? "open").toLowerCase() === "open" && o.pipelineStageId && ids.has(o.pipelineStageId));
+      if (!inStage) return "contact is not in a reschedule pipeline stage";
+    }
+    return null;
   }
 
   /** The appointment to move: soonest upcoming one that isn't cancelled, else the most recent within the lookback. */

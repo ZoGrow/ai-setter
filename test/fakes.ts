@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { loadConfig, type Config } from "../src/config.js";
-import type { Appointment, Contact, FreeSlots, GhlApi, ThreadMessage } from "../src/ghl.js";
+import type { Appointment, Contact, FreeSlots, GhlApi, Opportunity, Pipeline, ThreadMessage } from "../src/ghl.js";
 
 export function testConfig(over: Record<string, string> = {}): Config {
   return loadConfig({
@@ -20,6 +20,11 @@ export class FakeGhl implements GhlApi {
   contacts = new Map<string, Contact>();
   appointments: Appointment[] = [];
   slots: Record<string, FreeSlots> = {}; // calendarId -> slots
+  opportunities = new Map<string, Opportunity[]>();
+  pipelines: Pipeline[] = [
+    { id: "p1", name: "Sales", stages: [{ id: "s-new", name: "New Lead" }, { id: "s-resched", name: "Reschedule" }, { id: "s-closed", name: "Closed" }] },
+  ];
+  opportunitiesError = false;
   sent: { contactId: string; message: string }[] = [];
   tags: { contactId: string; tags: string[] }[] = [];
   notes: { contactId: string; body: string }[] = [];
@@ -45,6 +50,13 @@ export class FakeGhl implements GhlApi {
   }
   async findConversationId() {
     return null;
+  }
+  async getOpportunities(contactId: string) {
+    if (this.opportunitiesError) throw new Error("403 missing scope");
+    return this.opportunities.get(contactId) ?? [];
+  }
+  async getPipelines() {
+    return this.pipelines;
   }
   async getFreeSlots(calendarId: string, startMs: number, endMs: number) {
     const all = this.slots[calendarId] ?? {};

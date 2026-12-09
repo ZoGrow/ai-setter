@@ -16,6 +16,7 @@ Your existing GHL no-show sequence keeps doing the outreach. This only handles t
 
 ## What it will and won't do
 
+- It only replies to contacts with an **open opportunity in your reschedule pipeline stage** (`RESCHEDULE_STAGE_NAMES`, e.g. `Reschedule`), and never to closed (won) clients. If it can't read the pipeline, it stays silent.
 - It only replies to contacts with an appointment on the calendars you list (`GHL_CALENDAR_IDS`), either upcoming or in the last 30 days. Everyone else is ignored.
 - It only pitches times that GHL's free-slots API returns, at least 2 hours out (`MIN_NOTICE_HOURS`). Right before booking it re-checks the calendar. After moving the appointment, it reads it back from GHL to confirm the change saved before telling the lead they're set.
 - It stays silent on texts that aren't about rescheduling, and leaves them for you.
@@ -32,6 +33,7 @@ In the sub-account, go to **Settings > Private Integrations > Create new integra
 - `contacts.readonly`, `contacts.write`
 - `conversations.readonly`, `conversations/message.readonly`, `conversations/message.write`
 - `calendars.readonly`, `calendars/events.readonly`, `calendars/events.write`
+- `opportunities.readonly` (for the pipeline stage check)
 
 Copy the token into `GHL_TOKEN`. The **Location ID** is under Settings > Business Profile; put it in `GHL_LOCATION_ID`.
 
@@ -86,6 +88,8 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 |---|---|---|
 | `SETTER_NAME`, `BUSINESS_NAME` | | Who the AI says it is |
 | `BUSINESS_TIMEZONE` | `America/Chicago` | Used when the contact has no timezone in GHL |
+| `RESCHEDULE_STAGE_NAMES` | | Pipeline stage name(s) the AI may reply to, comma-separated |
+| `SKIP_WON_CLIENTS` | `true` | Never reply to contacts with a won opportunity |
 | `MIN_NOTICE_HOURS` | `2` | Never pitch a time sooner than this |
 | `SLOT_LOOKAHEAD_DAYS` | `14` | How far ahead to look for open times |
 | `APPOINTMENT_LOOKBACK_DAYS` | `30` | How old a missed appointment can be and still get a reply |
@@ -97,7 +101,7 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 
 ```
 npm install
-npm test          # 20 tests, uses a fake GHL and a scripted model
+npm test          # 26 tests, uses a fake GHL and a scripted model
 npm run build     # type check
 ```
 
