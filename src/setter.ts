@@ -161,6 +161,10 @@ export class Setter {
         if (contactId) contacts.add(contactId);
       }
     }
+    // Safety: a stage with this many leads means the filter went wrong. Never blast a big list.
+    if (contacts.size > this.cfg.KICKOFF_MAX) {
+      throw new Error(`refusing: ${contacts.size} leads found, more than the limit of ${this.cfg.KICKOFF_MAX}. Nothing was queued.`);
+    }
     // Spread the texts out (about 1-3 minutes apart) so they don't all land at once.
     let offset = 0;
     for (const contactId of contacts) {
@@ -170,6 +174,11 @@ export class Setter {
     }
     this.log("kickoff stage", { stages: stageNames, contacts: [...contacts] });
     return [...contacts];
+  }
+
+  /** Cancels every follow-up that a kickoff queued and hasn't sent yet. Returns how many were cancelled. */
+  cancelKickoffs(): number {
+    return this.store.cancelKickoffs(this.clock());
   }
 
   /** Called by the scheduler every few seconds. */

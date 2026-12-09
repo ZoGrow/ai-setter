@@ -45,6 +45,7 @@ const schema = z.object({
   APPOINTMENT_LOOKBACK_DAYS: z.coerce.number().min(1).default(30),
   // Max AI replies in one reschedule conversation before it hands off to a human.
   MAX_AI_REPLIES: z.coerce.number().default(8),
+  KICKOFF_MAX: z.coerce.number().default(15),
   // Wait a random time between these two (seconds) after the lead's latest text before replying,
   // so it reads like a person and several quick texts get one answer.
   REPLY_DEBOUNCE_SECONDS: z.coerce.number().default(120),

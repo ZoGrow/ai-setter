@@ -12,6 +12,10 @@ const store = new Store(cfg.DATABASE_PATH);
 const setter = new Setter(cfg, store, new GhlClient(cfg), new ClaudeAgent(cfg));
 const app = buildServer(cfg, store, setter);
 
+// Kickoffs are one-off. Anything a kickoff queued before a restart is cancelled, never sent later.
+const cancelled = setter.cancelKickoffs();
+if (cancelled) console.log(`cancelled ${cancelled} queued kickoff follow-ups on startup`);
+
 // Replies are debounced: the webhook queues them, this loop sends them once due.
 let running = false;
 setInterval(async () => {

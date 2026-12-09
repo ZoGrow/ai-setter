@@ -104,6 +104,12 @@ export class Store {
     return next;
   }
 
+  cancelKickoffs(now: number): number {
+    return this.db
+      .prepare("UPDATE convos SET reply_due_at = NULL, kickoff = 0, updated_at = ? WHERE kickoff = 1 AND reply_due_at IS NOT NULL")
+      .run(now).changes;
+  }
+
   dueReplies(now: number): Convo[] {
     return this.db.prepare("SELECT * FROM convos WHERE status = 'active' AND reply_due_at IS NOT NULL AND reply_due_at <= ?").all(now) as Convo[];
   }

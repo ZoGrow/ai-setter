@@ -119,6 +119,11 @@ export function buildServer(cfg: Config, store: Store, setter: Setter) {
     }
   });
 
+  // Cancel every kickoff follow-up that hasn't gone out yet.
+  app.all("/admin/cancel-kickoff", requireSecret(cfg.ADMIN_SECRET), (_req, res) => {
+    res.json({ cancelled: setter.cancelKickoffs() });
+  });
+
   // Small read-only view of what the AI has been doing.
   app.get("/admin/conversations", requireSecret(cfg.ADMIN_SECRET), (req, res) => {
     const status = typeof req.query.status === "string" ? req.query.status : undefined;

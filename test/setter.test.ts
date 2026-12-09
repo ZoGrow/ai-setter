@@ -395,3 +395,48 @@ describe("kickoff a stage", () => {
     expect(ghl.sent.map((m) => m.contactId).sort()).toEqual(["c1", "c2"]); // closed client skipped
   });
 });
+
+describe("kickoff safety", () => {
+  it("refuses to queue a huge list and queues nothing", async () => {
+    for (let i = 0; i < 20; i++) ghl.opportunities.set(`x${i}`, [{ id: `ox${i}`, pipelineStageId: "s-resched", status: "open" }]);
+    await expect(setter.kickoffStage(["reschedule"])).rejects.toThrow(/refusing/);
+    expect(store.dueReplies(clock + 3_600_000)).toHaveLength(0);
+  });
+
+  it("can cancel queued kickoff follow-ups before they go out", async () => {
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
+    await setter.kickoffStage(["reschedule"]);
+    expect(setter.cancelKickoffs()).toBe(1);
+    clock += 3_600_000;
+    await setter.processDue();
+    expect(ghl.sent).toHaveLength(0);
+  });
+});
+
+describe("GHL opportunity search filters", () => {
+  it("keeps only the asked-for stage and contact even if GHL ignores the filter", async () => {
+    const { GhlClient } = await import("../src/ghl.js");
+    const everything = {
+      opportunities: [
+        { id: "a", pipelineStageId: "s-resched", status: "open", contactId: "c1" },
+        { id: "b", pipelineStageId: "s-other", status: "open", contactId: "c2" },
+        { id: "c", pipelineStageId: "s-closed", status: "won", contactId: "c3" },
+      ],
+    };
+    const urls: string[] = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (u: string) => {
+      urls.push(String(u));
+      return new Response(JSON.stringify(everything), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    try {
+      const client = new GhlClient(testConfig());
+      expect((await client.getOpportunitiesInStage("s-resched")).map((o) => o.id)).toEqual(["a"]);
+      expect((await client.getOpportunities("c3")).map((o) => o.id)).toEqual(["c"]);
+      expect(urls[0]).toContain("pipeline_stage_id=s-resched");
+      expect(urls[1]).toContain("contact_id=c3");
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+});

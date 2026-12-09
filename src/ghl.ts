@@ -145,16 +145,24 @@ export class GhlClient implements GhlApi {
 
   async getOpportunities(contactId: string): Promise<Opportunity[]> {
     const r = await this.req<{ opportunities?: Opportunity[] }>("GET", `/opportunities/search`, {
-      query: { locationId: this.cfg.GHL_LOCATION_ID, contactId, status: "all", limit: 100 },
+      // GHL's search takes snake_case filters; send both spellings, then filter here too,
+      // because an ignored filter returns every opportunity in the account.
+      query: { location_id: this.cfg.GHL_LOCATION_ID, locationId: this.cfg.GHL_LOCATION_ID, contact_id: contactId, status: "all", limit: 100 },
     });
-    return r.opportunities ?? [];
+    return (r.opportunities ?? []).filter((o) => (o.contactId ?? o.contact?.id) === contactId);
   }
 
   async getOpportunitiesInStage(stageId: string): Promise<Opportunity[]> {
     const r = await this.req<{ opportunities?: Opportunity[] }>("GET", `/opportunities/search`, {
-      query: { locationId: this.cfg.GHL_LOCATION_ID, pipelineStageId: stageId, status: "open", limit: 100 },
+      query: {
+        location_id: this.cfg.GHL_LOCATION_ID,
+        locationId: this.cfg.GHL_LOCATION_ID,
+        pipeline_stage_id: stageId,
+        status: "open",
+        limit: 100,
+      },
     });
-    return r.opportunities ?? [];
+    return (r.opportunities ?? []).filter((o) => o.pipelineStageId === stageId && (o.status ?? "open").toLowerCase() === "open");
   }
 
   async getPipelines(): Promise<Pipeline[]> {
