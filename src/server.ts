@@ -101,6 +101,24 @@ export function buildServer(cfg: Config, store: Store, setter: Setter) {
     }
   });
 
+  // One-off: follow up with everyone currently in a stage. Open in a browser:
+  //   /admin/kickoff?stage=Reschedule%20Intent&key=<ADMIN_SECRET>
+  app.all("/admin/kickoff", requireSecret(cfg.ADMIN_SECRET), async (req, res) => {
+    const stage = typeof req.query.stage === "string" ? req.query.stage : "";
+    if (!stage.trim()) return res.status(400).json({ error: "add ?stage=<stage name>" });
+    try {
+      const contacts = await setter.kickoffStage(stage.split(","));
+      res.json({
+        queued: contacts.length,
+        contacts,
+        note: "Each lead still goes through the normal checks. Texts go out over the next few minutes; see /admin/conversations for results.",
+      });
+    } catch (e) {
+      console.error("kickoff failed", e);
+      res.status(500).json({ error: String(e) });
+    }
+  });
+
   // Small read-only view of what the AI has been doing.
   app.get("/admin/conversations", requireSecret(cfg.ADMIN_SECRET), (req, res) => {
     const status = typeof req.query.status === "string" ? req.query.status : undefined;

@@ -364,3 +364,34 @@ describe("default mode (no stage needed)", () => {
     expect(ghl.sent).toHaveLength(0);
   });
 });
+
+describe("kickoff a stage", () => {
+  it("follows up with everyone in the stage who passes the checks, one at a time", async () => {
+    ghl.contacts.set("c2", { id: "c2", firstName: "Amy", timezone: "America/Chicago", tags: [] });
+    ghl.appointments.push({ id: "appt2", calendarId: "calA", contactId: "c2", appointmentStatus: "noshow", startTime: "2026-12-08T11:00:00-06:00" });
+    ghl.contacts.set("c3", { id: "c3", firstName: "Closed Carl", timezone: "America/Chicago", tags: [] });
+    ghl.appointments.push({ id: "appt3", calendarId: "calA", contactId: "c3", appointmentStatus: "noshow", startTime: "2026-12-08T12:00:00-06:00" });
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
+    ghl.opportunities.set("c2", [{ id: "o2", pipelineStageId: "s-resched", status: "open" }]);
+    ghl.opportunities.set("c3", [
+      { id: "o3", pipelineStageId: "s-resched", status: "open" },
+      { id: "o4", pipelineStageId: "s-closed", status: "won" },
+    ]);
+
+    const queued = await setter.kickoffStage(["reschedule"]);
+    expect(queued.sort()).toEqual(["c1", "c2", "c3"]);
+
+    claude.queue(
+      { tool: "find_open_time", input: {} },
+      { text: "Hey John, we can do today at 3 PM CST, does that work?" },
+      { tool: "find_open_time", input: {} },
+      { text: "Hey Amy, we can do today at 3 PM CST, does that work?" },
+    );
+    clock += 3000;
+    await setter.processDue();
+    expect(ghl.sent).toHaveLength(1); // spaced out, not all at once
+    clock += 20 * 60_000;
+    await setter.processDue();
+    expect(ghl.sent.map((m) => m.contactId).sort()).toEqual(["c1", "c2"]); // closed client skipped
+  });
+});

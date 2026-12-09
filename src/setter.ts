@@ -148,6 +148,30 @@ export class Setter {
     }
   }
 
+  /**
+   * One-off: have the AI pick up every lead currently in the named stage(s). Each one goes through
+   * the normal checks (closed / follow-ups / pause tags / appointment on the calendar) before anything is sent.
+   */
+  async kickoffStage(stageNames: string[]): Promise<string[]> {
+    const ids = await this.stageIds(stageNames);
+    const contacts = new Set<string>();
+    for (const stageId of ids) {
+      for (const opp of await this.ghl.getOpportunitiesInStage(stageId)) {
+        const contactId = opp.contactId ?? opp.contact?.id;
+        if (contactId) contacts.add(contactId);
+      }
+    }
+    // Spread the texts out (about 1-3 minutes apart) so they don't all land at once.
+    let offset = 0;
+    for (const contactId of contacts) {
+      await this.handleStageChange(contactId);
+      this.store.update(contactId, { reply_due_at: this.clock() + 2000 + offset });
+      offset += 60_000 + Math.random() * 120_000;
+    }
+    this.log("kickoff stage", { stages: stageNames, contacts: [...contacts] });
+    return [...contacts];
+  }
+
   /** Called by the scheduler every few seconds. */
   async processDue(): Promise<void> {
     const due = this.store.dueReplies(this.clock());
