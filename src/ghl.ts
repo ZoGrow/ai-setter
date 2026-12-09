@@ -60,6 +60,7 @@ export interface GhlApi {
   addTags(contactId: string, tags: string[]): Promise<void>;
   removeTags(contactId: string, tags: string[]): Promise<void>;
   addNote(contactId: string, body: string): Promise<void>;
+  removeFromWorkflow(contactId: string, workflowId: string, eventStartTime?: string): Promise<void>;
 }
 
 export class GhlError extends Error {
@@ -203,6 +204,13 @@ export class GhlClient implements GhlApi {
 
   async removeTags(contactId: string, tags: string[]): Promise<void> {
     await this.req("DELETE", `/contacts/${contactId}/tags`, { body: { tags } });
+  }
+
+  async removeFromWorkflow(contactId: string, workflowId: string, eventStartTime?: string): Promise<void> {
+    if (this.cfg.DRY_RUN) return void console.log(`[DRY_RUN] would remove ${contactId} from workflow ${workflowId}`);
+    await this.req("DELETE", `/contacts/${contactId}/workflow/${workflowId}`, {
+      body: eventStartTime ? { eventStartTime } : {},
+    });
   }
 
   async addNote(contactId: string, body: string): Promise<void> {

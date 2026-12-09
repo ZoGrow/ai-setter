@@ -89,6 +89,10 @@ export class FakeGhl implements GhlApi {
     if (c) c.tags = [...new Set([...c.tags, ...tags])];
   }
   async removeTags() {}
+  removed: { contactId: string; workflowId: string }[] = [];
+  async removeFromWorkflow(contactId: string, workflowId: string) {
+    this.removed.push({ contactId, workflowId });
+  }
   async addNote(contactId: string, body: string) {
     this.notes.push({ contactId, body });
   }

@@ -282,3 +282,20 @@ describe("closed stage", () => {
     expect(store.get("c1")!.status).toBe("ignored");
   });
 });
+
+describe("reminder workflows", () => {
+  it("removes the lead from reminder workflows once, when the AI takes over", async () => {
+    setup({ REMINDER_WORKFLOW_IDS: "wf-remind" });
+    claude.queue({ tool: "find_open_time", input: {} }, { text: "Hey John, we can do today at 3 PM CST, does that work?" });
+    await textIn("can we reschedule?");
+    claude.queue({ text: "No worries, take your time." });
+    await textIn("let me check my calendar");
+    expect(ghl.removed).toEqual([{ contactId: "c1", workflowId: "wf-remind" }]);
+  });
+  it("leaves workflows alone for contacts the AI ignores", async () => {
+    setup({ REMINDER_WORKFLOW_IDS: "wf-remind" });
+    ghl.appointments = [];
+    await textIn("hi");
+    expect(ghl.removed).toEqual([]);
+  });
+});

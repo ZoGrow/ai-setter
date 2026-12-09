@@ -57,6 +57,9 @@ const schema = z.object({
     .string()
     .default("true")
     .transform((v) => v.toLowerCase() !== "false"),
+  // Workflow ids to pull a lead out of as soon as the AI starts handling their reschedule
+  // (e.g. the appointment reminder workflow, so they don't get "we're joining the call" for the old time).
+  REMINDER_WORKFLOW_IDS: csv(),
   // Contacts with any of these tags are never answered by the AI.
   PAUSE_TAGS: csv("ai-pause,ai-handoff"),
 

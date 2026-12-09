@@ -142,6 +142,7 @@ export class Setter {
       return;
     }
     this.store.update(contactId, { appointment_id: appt.id, calendar_id: appt.calendarId }, now);
+    await this.stopReminders(contactId, appt);
 
     if (convo.ai_replies >= this.cfg.MAX_AI_REPLIES) {
       await this.handOff(contact, `Reached ${this.cfg.MAX_AI_REPLIES} AI replies without locking in a time.`);
@@ -208,6 +209,17 @@ export class Setter {
     } catch (e) {
       return `could not read the pipeline (${String(e)}); staying silent to be safe`;
     }
+  }
+
+  /** Pull the lead out of the reminder workflows once per appointment time, so they stop getting reminders for the old slot. */
+  private async stopReminders(contactId: string, appt: Appointment): Promise<void> {
+    if (this.cfg.REMINDER_WORKFLOW_IDS.length === 0) return;
+    if (!this.store.markSeen(`unenroll:${contactId}:${appt.id}:${appt.startTime}`, this.clock())) return;
+    const start = appt.startTime ? toIso(appt.startTime, this.cfg.BUSINESS_TIMEZONE) : undefined;
+    for (const wf of this.cfg.REMINDER_WORKFLOW_IDS) {
+      await this.safe(() => this.ghl.removeFromWorkflow(contactId, wf, start));
+    }
+    this.log("removed from reminder workflows", { contactId, workflows: this.cfg.REMINDER_WORKFLOW_IDS });
   }
 
   /** The appointment to move: soonest upcoming one that isn't cancelled, else the most recent within the lookback. */

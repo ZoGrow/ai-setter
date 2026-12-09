@@ -21,6 +21,7 @@ Your existing GHL no-show sequence keeps doing the outreach. This only handles t
 - It only pitches times that GHL's free-slots API returns, at least 2 hours out (`MIN_NOTICE_HOURS`). Right before booking it re-checks the calendar. After moving the appointment, it reads it back from GHL to confirm the change saved before telling the lead they're set.
 - It stays silent on texts that aren't about rescheduling, and leaves them for you.
 - It **hands off to you** on pricing or service questions, complaints, confusion, requests for a person, or anything it's unsure of. It also hands off after 8 AI replies with no booking (`MAX_AI_REPLIES`). A handoff tags the contact `ai-handoff`, adds a note, and pings `ALERT_WEBHOOK_URL` if you set one. Remove the tag to let the AI reply again.
+- When the AI takes over a reschedule, it removes the lead from the workflows in `REMINDER_WORKFLOW_IDS` (e.g. your appointment reminder workflow), so they stop getting reminders for the old time. The workflow ID is in the URL when you edit the workflow.
 - Tag any contact `ai-pause` to keep the AI off them.
 - Several quick texts in a row get one reply (15 second wait), and a retried webhook never causes a double text.
 
@@ -91,6 +92,7 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 | `RESCHEDULE_STAGE_NAMES` | | Pipeline stage name(s) the AI may reply to, comma-separated |
 | `CLOSED_STAGE_NAMES` | `Closed,Closed Won,Won` | Never reply to contacts with an opportunity in these stages |
 | `SKIP_WON_CLIENTS` | `true` | Never reply to contacts with a won opportunity |
+| `REMINDER_WORKFLOW_IDS` | | Workflow IDs to remove the lead from when the AI takes over |
 | `MIN_NOTICE_HOURS` | `2` | Never pitch a time sooner than this |
 | `SLOT_LOOKAHEAD_DAYS` | `14` | How far ahead to look for open times |
 | `APPOINTMENT_LOOKBACK_DAYS` | `30` | How old a missed appointment can be and still get a reply |
@@ -102,7 +104,7 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 
 ```
 npm install
-npm test          # 27 tests, uses a fake GHL and a scripted model
+npm test          # 29 tests, uses a fake GHL and a scripted model
 npm run build     # type check
 ```
 
