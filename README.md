@@ -64,6 +64,14 @@ Create a workflow, **AI Setter: forward replies**:
 
 That's the whole workflow. No waits, no branches.
 
+**Optional, recommended:** a second workflow, **AI Setter: reschedule stage**, so that moving a lead into Reschedule Intent makes the AI answer the text they already sent:
+
+- **Trigger:** *Pipeline Stage Changed*, filtered to your pipeline and the **Reschedule Intent** stage.
+- **Settings:** turn on **Allow re-entry**.
+- **Action:** *Custom Webhook*, `POST` to `https://<your-domain>/webhooks/ghl/stage`, header `x-setter-key` = your `WEBHOOK_SECRET`, raw body `{"contact_id": "{{contact.id}}"}`.
+
+It only replies if the lead's newest text is from them and less than 72 hours old (`STAGE_TRIGGER_MAX_AGE_HOURS`).
+
 In your **no-show sequence workflow**, turn on **Stop on response** (or add a "Customer Replied: remove from workflow" goal), so the sequence stops texting once the AI is talking to the lead.
 
 ### 5. Test, then go live
@@ -104,7 +112,7 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 
 ```
 npm install
-npm test          # 29 tests, uses a fake GHL and a scripted model
+npm test          # 32 tests, uses a fake GHL and a scripted model
 npm run build     # type check
 ```
 

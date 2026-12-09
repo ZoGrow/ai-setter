@@ -95,6 +95,37 @@ export class Setter {
     });
   }
 
+  /**
+   * Called when a lead is moved into the reschedule stage. If their newest text hasn't been answered,
+   * the AI replies to it right away instead of waiting for another text.
+   */
+  async handleStageChange(contactId: string): Promise<"queued"> {
+    const now = this.clock();
+    return this.withLock(contactId, async () => {
+      const cur = this.store.get(contactId);
+      const due = now + 2000;
+      if (!cur) {
+        this.store.put({
+          contact_id: contactId,
+          appointment_id: null,
+          calendar_id: null,
+          status: "active",
+          reply_due_at: due,
+          ai_replies: 0,
+          pitched_start: null,
+          booked_start: null,
+          handoff_reason: null,
+          created_at: now,
+          updated_at: now,
+        });
+      } else if (cur.status !== "handoff") {
+        this.store.update(contactId, { status: "active", reply_due_at: due, ai_replies: cur.status === "active" ? cur.ai_replies : 0 }, now);
+      }
+      this.log("stage change queued", { contactId });
+      return "queued" as const;
+    });
+  }
+
   /** Called by the scheduler every few seconds. */
   async processDue(): Promise<void> {
     const due = this.store.dueReplies(this.clock());
@@ -149,13 +180,24 @@ export class Setter {
       return;
     }
 
+    const history = await this.history(contactId);
+    const last = history[history.length - 1];
+    if (!last || last.direction !== "inbound") {
+      this.log("skipped: the newest message isn't from the lead", { contactId });
+      return;
+    }
+    if (Date.parse(last.at) < now - this.cfg.STAGE_TRIGGER_MAX_AGE_HOURS * 3_600_000) {
+      this.log("skipped: the lead's last text is too old to answer", { contactId });
+      return;
+    }
+
     const tz = leadZone(this.cfg, contact.timezone);
     const ctx: AgentContext = {
       firstName: contact.firstName ?? null,
       timezone: tz,
       appointmentStart: appt.startTime ? toIso(appt.startTime, tz) : null,
       appointmentStatus: appt.appointmentStatus ?? null,
-      history: await this.history(contactId),
+      history,
     };
 
     const result = await this.agent.run(ctx, this.actionsFor(contact, appt, tz), now);
@@ -250,7 +292,15 @@ export class Setter {
         const lines = msgs
           .filter((m) => m.body && m.body.trim())
           .map((m) => ({ direction: m.direction, body: m.body!.trim(), at: m.dateAdded }));
-        if (lines.length) return lines;
+        if (lines.length) {
+          // GHL can lag a few seconds; make sure the newest inbound text we received is included.
+          const lastLocal = this.store.messages(contactId, 1).find((m) => m.direction === "inbound");
+          const lastGhlMs = Date.parse(lines[lines.length - 1].at);
+          if (lastLocal && (Number.isNaN(lastGhlMs) || lastLocal.created_at > lastGhlMs + 1000) && lines[lines.length - 1].body !== lastLocal.body) {
+            lines.push({ direction: "inbound", body: lastLocal.body, at: new Date(lastLocal.created_at).toISOString() });
+          }
+          return lines;
+        }
       }
     } catch (e) {
       this.log("history fetch failed, using local log", { contactId, error: String(e) });

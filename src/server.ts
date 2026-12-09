@@ -88,6 +88,19 @@ export function buildServer(cfg: Config, store: Store, setter: Setter) {
     }
   });
 
+  // GHL workflow: "Pipeline Stage Changed" to Reschedule Intent -> Custom Webhook {"contact_id": "{{contact.id}}"}
+  app.post("/webhooks/ghl/stage", requireSecret(cfg.WEBHOOK_SECRET), async (req, res) => {
+    const b = (req.body ?? {}) as Record<string, any>;
+    const contactId = pick(b.contact_id, b.contactId, b.contact?.id);
+    if (!contactId) return res.status(200).json({ status: "ignored" });
+    try {
+      res.status(200).json({ status: await setter.handleStageChange(contactId) });
+    } catch (e) {
+      console.error("stage webhook failed", e);
+      res.status(500).json({ error: "failed" });
+    }
+  });
+
   // Small read-only view of what the AI has been doing.
   app.get("/admin/conversations", requireSecret(cfg.ADMIN_SECRET), (req, res) => {
     const status = typeof req.query.status === "string" ? req.query.status : undefined;

@@ -299,3 +299,43 @@ describe("reminder workflows", () => {
     expect(ghl.removed).toEqual([]);
   });
 });
+
+describe("moved into the reschedule stage", () => {
+  beforeEach(() => setup({ RESCHEDULE_STAGE_NAMES: "Reschedule" }));
+
+  it("answers the lead's earlier unanswered text as soon as they're moved into the stage", async () => {
+    // Lead texts while still in another stage: AI stays quiet.
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-new", status: "open" }]);
+    await textIn("hey can we reschedule?");
+    expect(ghl.sent).toHaveLength(0);
+
+    // Team moves them to Reschedule; GHL fires the stage webhook.
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
+    claude.queue({ tool: "find_open_time", input: {} }, { text: "Hey John, no worries, we can do today at 3 PM CST, does that work?" });
+    await setter.handleStageChange("c1");
+    clock += 3000;
+    await setter.processDue();
+    expect(ghl.sent).toHaveLength(1);
+    expect(JSON.stringify(claude.requests[0].messages[0])).toContain("hey can we reschedule?");
+  });
+
+  it("does nothing on a stage move when the lead hasn't texted", async () => {
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
+    await setter.handleStageChange("c1");
+    clock += 3000;
+    await setter.processDue();
+    expect(claude.requests).toHaveLength(0);
+    expect(ghl.sent).toHaveLength(0);
+  });
+
+  it("does not answer a stale text from days ago", async () => {
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-new", status: "open" }]);
+    await textIn("can we reschedule?");
+    clock += 4 * 86_400_000;
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
+    await setter.handleStageChange("c1");
+    clock += 3000;
+    await setter.processDue();
+    expect(ghl.sent).toHaveLength(0);
+  });
+});

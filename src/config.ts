@@ -60,6 +60,8 @@ const schema = z.object({
   // Workflow ids to pull a lead out of as soon as the AI starts handling their reschedule
   // (e.g. the appointment reminder workflow, so they don't get "we're joining the call" for the old time).
   REMINDER_WORKFLOW_IDS: csv(),
+  // When a lead is moved into the reschedule stage, only answer their last text if it is newer than this.
+  STAGE_TRIGGER_MAX_AGE_HOURS: z.coerce.number().default(72),
   // Contacts with any of these tags are never answered by the AI.
   PAUSE_TAGS: csv("ai-pause,ai-handoff"),
 
