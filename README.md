@@ -99,7 +99,7 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 | `REMINDER_WORKFLOW_IDS` | | Workflow IDs to remove the lead from when the AI takes over |
 | `MIN_NOTICE_HOURS` | `2` | Never pitch a time sooner than this |
 | `SLOT_LOOKAHEAD_DAYS` | `14` | How far ahead to look for open times |
-| `APPOINTMENT_LOOKBACK_DAYS` | `30` | How old a missed appointment can be and still get a reply |
+| `APPOINTMENT_LOOKBACK_DAYS` | `14` | How old a missed appointment can be and still get a reply |
 | `MAX_AI_REPLIES` | `8` | Hand off after this many replies with no booking |
 | `CLAUDE_MODEL` / `CLAUDE_EFFORT` | `claude-opus-5-5` / `medium` | Model and how hard it thinks |
 | `DRY_RUN` | `false` | Log instead of texting and moving appointments |

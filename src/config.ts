@@ -42,7 +42,7 @@ const schema = z.object({
   SLOT_LOOKAHEAD_DAYS: z.coerce.number().min(1).max(30).default(14),
   // Only reply to contacts with an appointment on the calendars above that is upcoming,
   // or that started within this many days (missed / cancelled calls).
-  APPOINTMENT_LOOKBACK_DAYS: z.coerce.number().min(1).default(30),
+  APPOINTMENT_LOOKBACK_DAYS: z.coerce.number().min(1).default(14),
   // Max AI replies in one reschedule conversation before it hands off to a human.
   MAX_AI_REPLIES: z.coerce.number().default(8),
   KICKOFF_MAX: z.coerce.number().default(15),
