@@ -11,6 +11,7 @@ export function testConfig(over: Record<string, string> = {}): Config {
     ADMIN_SECRET: "admin-secret-1234567",
     BUSINESS_TIMEZONE: "America/Chicago",
     REPLY_DEBOUNCE_SECONDS: "15",
+    REPLY_DELAY_MAX_SECONDS: "15",
     MIN_NOTICE_HOURS: "2",
     ...over,
   });

@@ -63,7 +63,9 @@ export class Setter {
 
     return this.withLock(ev.contactId, async () => {
       this.store.addMessage({ contact_id: ev.contactId, direction: "inbound", body, created_at: now });
-      const due = now + this.cfg.REPLY_DEBOUNCE_SECONDS * 1000;
+      const min = this.cfg.REPLY_DEBOUNCE_SECONDS;
+      const max = Math.max(min, this.cfg.REPLY_DELAY_MAX_SECONDS);
+      const due = now + Math.round((min + Math.random() * (max - min)) * 1000);
       const cur = this.store.get(ev.contactId);
       if (!cur) {
         this.store.put({

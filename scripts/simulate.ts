@@ -19,6 +19,7 @@ const cfg = loadConfig({
   WEBHOOK_SECRET: "simulation-secret-0000",
   ADMIN_SECRET: "simulation-secret-0000",
   REPLY_DEBOUNCE_SECONDS: "0",
+  REPLY_DELAY_MAX_SECONDS: "0",
   ...process.env,
 });
 const tz = cfg.BUSINESS_TIMEZONE;

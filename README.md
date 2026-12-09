@@ -25,7 +25,7 @@ Your existing GHL no-show sequence keeps doing the outreach. This only handles t
 - It **hands off to you** on pricing or service questions, complaints, confusion, requests for a person, or anything it's unsure of. It also hands off after 8 AI replies with no booking (`MAX_AI_REPLIES`). A handoff tags the contact `ai-handoff`, adds a note, and pings `ALERT_WEBHOOK_URL` if you set one. Remove the tag to let the AI reply again.
 - When the AI takes over a reschedule, it removes the lead from the workflows in `REMINDER_WORKFLOW_IDS` (e.g. your appointment reminder workflow), so they stop getting reminders for the old time. The workflow ID is in the URL when you edit the workflow.
 - Tag any contact `ai-pause` to keep the AI off them.
-- Several quick texts in a row get one reply (15 second wait), and a retried webhook never causes a double text.
+- It waits a random 2 to 4 minutes before replying (`REPLY_DEBOUNCE_SECONDS` to `REPLY_DELAY_MAX_SECONDS`) so it reads like a person, and several quick texts in a row get one reply, and a retried webhook never causes a double text.
 
 ## Setup
 
