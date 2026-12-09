@@ -22,7 +22,7 @@ export class FakeGhl implements GhlApi {
   slots: Record<string, FreeSlots> = {}; // calendarId -> slots
   opportunities = new Map<string, Opportunity[]>();
   pipelines: Pipeline[] = [
-    { id: "p1", name: "Sales", stages: [{ id: "s-new", name: "New Lead" }, { id: "s-resched", name: "Reschedule" }, { id: "s-closed", name: "Closed" }] },
+    { id: "p1", name: "Sales", stages: [{ id: "s-new", name: "New Lead" }, { id: "s-resched", name: "Reschedule" }, { id: "s-closed", name: "Closed" }, { id: "s-fu", name: "Follow-Ups" }] },
   ];
   opportunitiesError = false;
   sent: { contactId: string; message: string }[] = [];
@@ -54,6 +54,13 @@ export class FakeGhl implements GhlApi {
   async getOpportunities(contactId: string) {
     if (this.opportunitiesError) throw new Error("403 missing scope");
     return this.opportunities.get(contactId) ?? [];
+  }
+  async getOpportunitiesInStage(stageId: string) {
+    const out: Opportunity[] = [];
+    for (const [contactId, list] of this.opportunities) {
+      for (const o of list) if (o.pipelineStageId === stageId && (o.status ?? "open") === "open") out.push({ ...o, contactId });
+    }
+    return out;
   }
   async getPipelines() {
     return this.pipelines;

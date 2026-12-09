@@ -24,6 +24,22 @@ setInterval(async () => {
   }
 }, 3000);
 
+// Every 2 minutes: hand leads newly moved into the reschedule stage to the AI.
+let polling = false;
+const poll = async () => {
+  if (polling) return;
+  polling = true;
+  try {
+    await setter.pollRescheduleStage();
+  } catch (e) {
+    console.error("stage poll failed", e);
+  } finally {
+    polling = false;
+  }
+};
+void poll();
+setInterval(poll, 120_000);
+
 app.listen(cfg.PORT, () => {
   console.log(`AI setter listening on :${cfg.PORT}${cfg.DRY_RUN ? " (DRY_RUN: texts are logged, not sent)" : ""}`);
 });

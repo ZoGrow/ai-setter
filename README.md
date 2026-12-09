@@ -16,7 +16,9 @@ Your existing GHL no-show sequence keeps doing the outreach. This only handles t
 
 ## What it will and won't do
 
-- It only replies to contacts with an **open opportunity in your reschedule pipeline stage** (`RESCHEDULE_STAGE_NAMES`, e.g. `Reschedule`), and never to closed clients (a won opportunity, or any opportunity in a stage named in `CLOSED_STAGE_NAMES`, default `Closed, Closed Won, Won`). If it can't read the pipeline, it stays silent.
+- Nobody has to do anything: when a lead with an appointment texts about rescheduling, the AI takes over. Texts about anything else are left for the team.
+- It never replies to closed clients or follow-ups: a won opportunity, or any opportunity in a stage named in `CLOSED_STAGE_NAMES` (default `Closed, Closed Won, Won, Follow Ups, Follow Up`; spacing, dashes and capitals don't matter). If it can't read the pipeline, it stays silent.
+- Optional: set `RESCHEDULE_STAGE_NAMES` to restrict it to leads in that stage. Then moving a lead into the stage also makes the AI text them first (checked every 2 minutes).
 - It only replies to contacts with an appointment on the calendars you list (`GHL_CALENDAR_IDS`), either upcoming or in the last 30 days. Everyone else is ignored.
 - It only pitches times that GHL's free-slots API returns, at least 2 hours out (`MIN_NOTICE_HOURS`). Right before booking it re-checks the calendar. After moving the appointment, it reads it back from GHL to confirm the change saved before telling the lead they're set.
 - It stays silent on texts that aren't about rescheduling, and leaves them for you.
@@ -64,13 +66,7 @@ Create a workflow, **AI Setter: forward replies**:
 
 That's the whole workflow. No waits, no branches.
 
-**Optional, recommended:** a second workflow, **AI Setter: reschedule stage**, so that moving a lead into Reschedule Intent makes the AI answer the text they already sent:
 
-- **Trigger:** *Pipeline Stage Changed*, filtered to your pipeline and the **Reschedule Intent** stage.
-- **Settings:** turn on **Allow re-entry**.
-- **Action:** *Custom Webhook*, `POST` to `https://<your-domain>/webhooks/ghl/stage`, header `x-setter-key` = your `WEBHOOK_SECRET`, raw body `{"contact_id": "{{contact.id}}"}`.
-
-It only replies if the lead's newest text is from them and less than 72 hours old (`STAGE_TRIGGER_MAX_AGE_HOURS`).
 
 In your **no-show sequence workflow**, turn on **Stop on response** (or add a "Customer Replied: remove from workflow" goal), so the sequence stops texting once the AI is talking to the lead.
 
@@ -97,8 +93,8 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 |---|---|---|
 | `SETTER_NAME`, `BUSINESS_NAME` | | Who the AI says it is |
 | `BUSINESS_TIMEZONE` | `America/Chicago` | Used when the contact has no timezone in GHL |
-| `RESCHEDULE_STAGE_NAMES` | | Pipeline stage name(s) the AI may reply to, comma-separated |
-| `CLOSED_STAGE_NAMES` | `Closed,Closed Won,Won` | Never reply to contacts with an opportunity in these stages |
+| `RESCHEDULE_STAGE_NAMES` | (empty) | Optional: only reply to leads in these stages, and text leads first when moved there |
+| `CLOSED_STAGE_NAMES` | `Closed,Closed Won,Won,Follow Ups,Follow Up` | Never reply to contacts with an opportunity in these stages |
 | `SKIP_WON_CLIENTS` | `true` | Never reply to contacts with a won opportunity |
 | `REMINDER_WORKFLOW_IDS` | | Workflow IDs to remove the lead from when the AI takes over |
 | `MIN_NOTICE_HOURS` | `2` | Never pitch a time sooner than this |
@@ -112,7 +108,7 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 
 ```
 npm install
-npm test          # 32 tests, uses a fake GHL and a scripted model
+npm test          # 34 tests, uses a fake GHL and a scripted model
 npm run build     # type check
 ```
 

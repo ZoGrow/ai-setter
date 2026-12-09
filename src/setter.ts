@@ -72,6 +72,7 @@ export class Setter {
           calendar_id: null,
           status: "active",
           reply_due_at: due,
+          kickoff: 0,
           ai_replies: 0,
           pitched_start: null,
           booked_start: null,
@@ -80,13 +81,13 @@ export class Setter {
           updated_at: now,
         });
       } else if (cur.status === "active") {
-        this.store.update(ev.contactId, { reply_due_at: due }, now);
+        this.store.update(ev.contactId, { reply_due_at: due, kickoff: 0 }, now);
       } else {
         // A finished conversation re-opens on a new text (they may want to move it again).
         // Handoffs stay closed while the contact still has the handoff tag; checked at reply time.
         this.store.update(
           ev.contactId,
-          { status: "active", reply_due_at: due, ai_replies: cur.status === "handoff" ? cur.ai_replies : 0, pitched_start: null },
+          { status: "active", reply_due_at: due, kickoff: 0, ai_replies: cur.status === "handoff" ? cur.ai_replies : 0, pitched_start: null },
           now,
         );
       }
@@ -111,6 +112,7 @@ export class Setter {
           calendar_id: null,
           status: "active",
           reply_due_at: due,
+          kickoff: 1,
           ai_replies: 0,
           pitched_start: null,
           booked_start: null,
@@ -119,11 +121,29 @@ export class Setter {
           updated_at: now,
         });
       } else if (cur.status !== "handoff") {
-        this.store.update(contactId, { status: "active", reply_due_at: due, ai_replies: cur.status === "active" ? cur.ai_replies : 0 }, now);
+        this.store.update(contactId, { status: "active", reply_due_at: due, kickoff: 1, ai_replies: cur.status === "active" ? cur.ai_replies : 0 }, now);
       }
       this.log("stage change queued", { contactId });
       return "queued" as const;
     });
+  }
+
+  /**
+   * Checks the reschedule stage every couple of minutes and hands newly moved leads to the AI.
+   * On the very first run it only records who is already there, so it never blasts the existing stage.
+   */
+  async pollRescheduleStage(): Promise<void> {
+    if (this.cfg.RESCHEDULE_STAGE_NAMES.length === 0) return;
+    const ids = await this.stageIds(this.cfg.RESCHEDULE_STAGE_NAMES);
+    const firstRun = this.store.markSeen("stagepoll:initialized", this.clock());
+    for (const stageId of ids) {
+      for (const opp of await this.ghl.getOpportunitiesInStage(stageId)) {
+        const contactId = opp.contactId ?? opp.contact?.id;
+        if (!contactId) continue;
+        const isNew = this.store.markSeen(`stage:${opp.id}:${stageId}`, this.clock());
+        if (isNew && !firstRun) await this.handleStageChange(contactId);
+      }
+    }
   }
 
   /** Called by the scheduler every few seconds. */
@@ -143,7 +163,8 @@ export class Setter {
     const convo = this.store.get(contactId);
     if (!convo || convo.status !== "active" || !convo.reply_due_at || convo.reply_due_at > now) return;
     // Claim the reply first so a crash mid-way can't cause a double text on restart.
-    this.store.update(contactId, { reply_due_at: null }, now);
+    const kickoff = convo.kickoff === 1;
+    this.store.update(contactId, { reply_due_at: null, kickoff: 0 }, now);
 
     const contact = await this.ghl.getContact(contactId);
     const tags = contact.tags.map((t) => t.toLowerCase());
@@ -182,17 +203,14 @@ export class Setter {
 
     const history = await this.history(contactId);
     const last = history[history.length - 1];
-    if (!last || last.direction !== "inbound") {
+    if (!kickoff && (!last || last.direction !== "inbound")) {
       this.log("skipped: the newest message isn't from the lead", { contactId });
-      return;
-    }
-    if (Date.parse(last.at) < now - this.cfg.STAGE_TRIGGER_MAX_AGE_HOURS * 3_600_000) {
-      this.log("skipped: the lead's last text is too old to answer", { contactId });
       return;
     }
 
     const tz = leadZone(this.cfg, contact.timezone);
     const ctx: AgentContext = {
+      kickoff,
       firstName: contact.firstName ?? null,
       timezone: tz,
       appointmentStart: appt.startTime ? toIso(appt.startTime, tz) : null,
@@ -219,10 +237,12 @@ export class Setter {
     if (!this.pipelineCache || now - this.pipelineCache.at > 600_000) {
       this.pipelineCache = { at: now, pipelines: await this.ghl.getPipelines() };
     }
-    const wanted = names.map((n) => n.trim().toLowerCase());
+    // "Follow Ups", "follow-ups" and "Followups" all match.
+    const norm = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const wanted = names.map(norm);
     const ids = new Set<string>();
     for (const p of this.pipelineCache.pipelines) {
-      for (const st of p.stages) if (wanted.includes(st.name.trim().toLowerCase())) ids.add(st.id);
+      for (const st of p.stages) if (wanted.includes(norm(st.name))) ids.add(st.id);
     }
     return ids;
   }

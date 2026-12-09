@@ -47,11 +47,11 @@ const schema = z.object({
   MAX_AI_REPLIES: z.coerce.number().default(8),
   // Seconds to wait after an inbound text before replying, so several quick texts get one answer.
   REPLY_DEBOUNCE_SECONDS: z.coerce.number().default(15),
-  // Only reply to contacts with an OPEN opportunity in one of these pipeline stages (names, case-insensitive),
-  // e.g. "Reschedule,No Show". Leave empty to skip the stage check. Needs the opportunities.readonly scope.
+  // Optional. If set, only reply to contacts with an OPEN opportunity in one of these stages, and text leads first
+  // when the team moves them there. Leave empty (default) to let the AI decide from the text itself. Needs the opportunities.readonly scope.
   RESCHEDULE_STAGE_NAMES: csv(),
   // Never reply to contacts with an opportunity in any of these stages (names, case-insensitive), whatever its status.
-  CLOSED_STAGE_NAMES: csv("Closed,Closed Won,Won"),
+  CLOSED_STAGE_NAMES: csv("Closed,Closed Won,Won,Follow Ups,Follow Up"),
   // Never reply to contacts with a won (closed) opportunity. Needs the opportunities.readonly scope.
   SKIP_WON_CLIENTS: z
     .string()
@@ -60,8 +60,6 @@ const schema = z.object({
   // Workflow ids to pull a lead out of as soon as the AI starts handling their reschedule
   // (e.g. the appointment reminder workflow, so they don't get "we're joining the call" for the old time).
   REMINDER_WORKFLOW_IDS: csv(),
-  // When a lead is moved into the reschedule stage, only answer their last text if it is newer than this.
-  STAGE_TRIGGER_MAX_AGE_HOURS: z.coerce.number().default(72),
   // Contacts with any of these tags are never answered by the AI.
   PAUSE_TAGS: csv("ai-pause,ai-handoff"),
 

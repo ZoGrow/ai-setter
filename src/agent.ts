@@ -31,6 +31,7 @@ export interface TranscriptLine {
 }
 
 export interface AgentContext {
+  kickoff?: boolean; // the team just moved this lead into the reschedule stage
   firstName: string | null;
   timezone: string;
   appointmentStart: string | null;
@@ -180,7 +181,11 @@ Their current appointment: ${appt}
 ${lines}
 </sms_thread>
 
-"US" lines include automated texts from our follow-up sequence. The lead's newest text is at the bottom. Write the reply.`;
+"US" lines include automated texts from our follow-up sequence. ${
+    ctx.kickoff
+      ? "Our team just marked this lead as needing to reschedule. If the lead's newest text is unanswered, reply to it. Otherwise, write a short, friendly opening text that pitches the soonest open time (call find_open_time first), e.g. \"Hey John, wanted to get our call back on the books, we can do tomorrow at 3 PM CST, does that work?\""
+      : "The lead's newest text is at the bottom. Write the reply."
+  }`;
 }
 
 const MAX_SMS_CHARS = 480;

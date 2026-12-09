@@ -33,6 +33,8 @@ export interface Opportunity {
   id: string;
   pipelineId?: string;
   pipelineStageId?: string;
+  contactId?: string;
+  contact?: { id?: string };
   status?: string; // open | won | lost | abandoned
 }
 
@@ -54,6 +56,7 @@ export interface GhlApi {
   findConversationId(contactId: string): Promise<string | null>;
   getOpportunities(contactId: string): Promise<Opportunity[]>;
   getPipelines(): Promise<Pipeline[]>;
+  getOpportunitiesInStage(stageId: string): Promise<Opportunity[]>;
   getFreeSlots(calendarId: string, startMs: number, endMs: number, timezone: string): Promise<FreeSlots>;
   moveAppointment(eventId: string, startIso: string): Promise<Appointment>;
   sendSms(contactId: string, message: string): Promise<{ messageId?: string }>;
@@ -143,6 +146,13 @@ export class GhlClient implements GhlApi {
   async getOpportunities(contactId: string): Promise<Opportunity[]> {
     const r = await this.req<{ opportunities?: Opportunity[] }>("GET", `/opportunities/search`, {
       query: { locationId: this.cfg.GHL_LOCATION_ID, contactId, status: "all", limit: 100 },
+    });
+    return r.opportunities ?? [];
+  }
+
+  async getOpportunitiesInStage(stageId: string): Promise<Opportunity[]> {
+    const r = await this.req<{ opportunities?: Opportunity[] }>("GET", `/opportunities/search`, {
+      query: { locationId: this.cfg.GHL_LOCATION_ID, pipelineStageId: stageId, status: "open", limit: 100 },
     });
     return r.opportunities ?? [];
   }

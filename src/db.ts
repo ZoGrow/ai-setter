@@ -16,6 +16,7 @@ export interface Convo {
   calendar_id: string | null;
   status: ConvoStatus;
   reply_due_at: number | null; // epoch ms: inbound text waiting for an AI reply
+  kickoff: number; // 1 = the team just moved this lead into the reschedule stage; the AI may text first
   ai_replies: number;
   pitched_start: string | null; // the last time the AI offered
   booked_start: string | null;
@@ -45,6 +46,7 @@ export class Store {
         calendar_id TEXT,
         status TEXT NOT NULL,
         reply_due_at INTEGER,
+        kickoff INTEGER NOT NULL DEFAULT 0,
         ai_replies INTEGER NOT NULL DEFAULT 0,
         pitched_start TEXT,
         booked_start TEXT,
@@ -66,6 +68,9 @@ export class Store {
         created_at INTEGER NOT NULL
       );
     `);
+    // Older databases: add the kickoff column if missing.
+    const cols = this.db.prepare("PRAGMA table_info(convos)").all() as { name: string }[];
+    if (!cols.some((c) => c.name === "kickoff")) this.db.exec("ALTER TABLE convos ADD COLUMN kickoff INTEGER NOT NULL DEFAULT 0");
   }
 
   /** True the first time an id is seen, false on repeats. */
@@ -80,12 +85,12 @@ export class Store {
   put(c: Convo): void {
     this.db
       .prepare(
-        `INSERT INTO convos (contact_id, appointment_id, calendar_id, status, reply_due_at, ai_replies, pitched_start,
+        `INSERT INTO convos (contact_id, appointment_id, calendar_id, status, reply_due_at, kickoff, ai_replies, pitched_start,
            booked_start, handoff_reason, created_at, updated_at)
-         VALUES (@contact_id, @appointment_id, @calendar_id, @status, @reply_due_at, @ai_replies, @pitched_start,
+         VALUES (@contact_id, @appointment_id, @calendar_id, @status, @reply_due_at, @kickoff, @ai_replies, @pitched_start,
            @booked_start, @handoff_reason, @created_at, @updated_at)
          ON CONFLICT(contact_id) DO UPDATE SET
-           appointment_id=@appointment_id, calendar_id=@calendar_id, status=@status, reply_due_at=@reply_due_at,
+           appointment_id=@appointment_id, calendar_id=@calendar_id, status=@status, reply_due_at=@reply_due_at, kickoff=@kickoff,
            ai_replies=@ai_replies, pitched_start=@pitched_start, booked_start=@booked_start, handoff_reason=@handoff_reason, updated_at=@updated_at`,
       )
       .run(c);

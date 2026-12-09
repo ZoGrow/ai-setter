@@ -319,23 +319,48 @@ describe("moved into the reschedule stage", () => {
     expect(JSON.stringify(claude.requests[0].messages[0])).toContain("hey can we reschedule?");
   });
 
-  it("does nothing on a stage move when the lead hasn't texted", async () => {
+  it("texts first with the soonest time when a lead is moved in without having texted", async () => {
     ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
+    claude.queue({ tool: "find_open_time", input: {} }, { text: "Hey John, wanted to get our call back on the books, we can do today at 3 PM CST, does that work?" });
     await setter.handleStageChange("c1");
     clock += 3000;
     await setter.processDue();
-    expect(claude.requests).toHaveLength(0);
-    expect(ghl.sent).toHaveLength(0);
+    expect(ghl.sent).toHaveLength(1);
+    expect(JSON.stringify(claude.requests[0].messages[0])).toContain("just marked this lead");
   });
 
-  it("does not answer a stale text from days ago", async () => {
-    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-new", status: "open" }]);
-    await textIn("can we reschedule?");
-    clock += 4 * 86_400_000;
+  it("the stage poller hands newly moved leads to the AI, but never blasts leads already in the stage at startup", async () => {
+    ghl.contacts.set("c2", { id: "c2", firstName: "Amy", timezone: "America/Chicago", tags: [] });
+    ghl.appointments.push({ id: "appt2", calendarId: "calA", contactId: "c2", appointmentStatus: "noshow", startTime: "2026-12-08T11:00:00-06:00" });
     ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-resched", status: "open" }]);
-    await setter.handleStageChange("c1");
+
+    await setter.pollRescheduleStage(); // first run: c1 was already there -> no text
     clock += 3000;
     await setter.processDue();
+    expect(ghl.sent).toHaveLength(0);
+
+    ghl.opportunities.set("c2", [{ id: "o2", pipelineStageId: "s-resched", status: "open" }]); // team moves Amy
+    claude.queue({ tool: "find_open_time", input: {} }, { text: "Hey Amy, we can do today at 3 PM CST, does that work?" });
+    await setter.pollRescheduleStage();
+    await setter.pollRescheduleStage(); // second poll doesn't re-trigger
+    clock += 3000;
+    await setter.processDue();
+    expect(ghl.sent).toEqual([{ contactId: "c2", message: "Hey Amy, we can do today at 3 PM CST, does that work?" }]);
+  });
+
+});
+
+describe("default mode (no stage needed)", () => {
+  it("handles a reschedule text without anyone touching the pipeline", async () => {
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-new", status: "open" }]);
+    claude.queue({ tool: "find_open_time", input: {} }, { text: "Hey John, no worries, we can do today at 3 PM CST, does that work?" });
+    await textIn("need to reschedule our call");
+    expect(ghl.sent).toHaveLength(1);
+  });
+  it("never replies to leads in a follow-ups stage, whatever it's spelled like", async () => {
+    ghl.opportunities.set("c1", [{ id: "o1", pipelineStageId: "s-fu", status: "open" }]);
+    await textIn("need to reschedule our call");
+    expect(claude.requests).toHaveLength(0);
     expect(ghl.sent).toHaveLength(0);
   });
 });
