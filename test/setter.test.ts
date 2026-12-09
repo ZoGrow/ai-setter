@@ -269,3 +269,16 @@ describe("pipeline stage gate", () => {
     expect(ghl.sent).toHaveLength(0);
   });
 });
+
+describe("closed stage", () => {
+  it("stays silent for contacts in the Closed stage even when the opportunity isn't marked won", async () => {
+    setup({ RESCHEDULE_STAGE_NAMES: "Reschedule" });
+    ghl.opportunities.set("c1", [
+      { id: "o1", pipelineStageId: "s-resched", status: "open" },
+      { id: "o2", pipelineStageId: "s-closed", status: "open" },
+    ]);
+    await textIn("can we reschedule?");
+    expect(ghl.sent).toHaveLength(0);
+    expect(store.get("c1")!.status).toBe("ignored");
+  });
+});

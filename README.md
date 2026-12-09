@@ -16,7 +16,7 @@ Your existing GHL no-show sequence keeps doing the outreach. This only handles t
 
 ## What it will and won't do
 
-- It only replies to contacts with an **open opportunity in your reschedule pipeline stage** (`RESCHEDULE_STAGE_NAMES`, e.g. `Reschedule`), and never to closed (won) clients. If it can't read the pipeline, it stays silent.
+- It only replies to contacts with an **open opportunity in your reschedule pipeline stage** (`RESCHEDULE_STAGE_NAMES`, e.g. `Reschedule`), and never to closed clients (a won opportunity, or any opportunity in a stage named in `CLOSED_STAGE_NAMES`, default `Closed, Closed Won, Won`). If it can't read the pipeline, it stays silent.
 - It only replies to contacts with an appointment on the calendars you list (`GHL_CALENDAR_IDS`), either upcoming or in the last 30 days. Everyone else is ignored.
 - It only pitches times that GHL's free-slots API returns, at least 2 hours out (`MIN_NOTICE_HOURS`). Right before booking it re-checks the calendar. After moving the appointment, it reads it back from GHL to confirm the change saved before telling the lead they're set.
 - It stays silent on texts that aren't about rescheduling, and leaves them for you.
@@ -89,6 +89,7 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 | `SETTER_NAME`, `BUSINESS_NAME` | | Who the AI says it is |
 | `BUSINESS_TIMEZONE` | `America/Chicago` | Used when the contact has no timezone in GHL |
 | `RESCHEDULE_STAGE_NAMES` | | Pipeline stage name(s) the AI may reply to, comma-separated |
+| `CLOSED_STAGE_NAMES` | `Closed,Closed Won,Won` | Never reply to contacts with an opportunity in these stages |
 | `SKIP_WON_CLIENTS` | `true` | Never reply to contacts with a won opportunity |
 | `MIN_NOTICE_HOURS` | `2` | Never pitch a time sooner than this |
 | `SLOT_LOOKAHEAD_DAYS` | `14` | How far ahead to look for open times |
@@ -101,7 +102,7 @@ ANTHROPIC_API_KEY=sk-ant-... npm run simulate
 
 ```
 npm install
-npm test          # 26 tests, uses a fake GHL and a scripted model
+npm test          # 27 tests, uses a fake GHL and a scripted model
 npm run build     # type check
 ```
 

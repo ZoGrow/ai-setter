@@ -50,6 +50,8 @@ const schema = z.object({
   // Only reply to contacts with an OPEN opportunity in one of these pipeline stages (names, case-insensitive),
   // e.g. "Reschedule,No Show". Leave empty to skip the stage check. Needs the opportunities.readonly scope.
   RESCHEDULE_STAGE_NAMES: csv(),
+  // Never reply to contacts with an opportunity in any of these stages (names, case-insensitive), whatever its status.
+  CLOSED_STAGE_NAMES: csv("Closed,Closed Won,Won"),
   // Never reply to contacts with a won (closed) opportunity. Needs the opportunities.readonly scope.
   SKIP_WON_CLIENTS: z
     .string()
