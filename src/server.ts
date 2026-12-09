@@ -107,6 +107,11 @@ export function buildServer(cfg: Config, store: Store, setter: Setter) {
     const stage = typeof req.query.stage === "string" ? req.query.stage : "";
     if (!stage.trim()) return res.status(400).json({ error: "add ?stage=<stage name>" });
     try {
+      // Without &confirm=yes this only shows who would be texted.
+      if (req.query.confirm !== "yes") {
+        const leads = await setter.previewStage(stage.split(","));
+        return res.json({ preview: true, count: leads.length, leads, note: "Nothing was sent. Add &confirm=yes to the link to text these leads." });
+      }
       const contacts = await setter.kickoffStage(stage.split(","));
       res.json({
         queued: contacts.length,

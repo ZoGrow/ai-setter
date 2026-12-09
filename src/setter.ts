@@ -152,7 +152,7 @@ export class Setter {
    * One-off: have the AI pick up every lead currently in the named stage(s). Each one goes through
    * the normal checks (closed / follow-ups / pause tags / appointment on the calendar) before anything is sent.
    */
-  async kickoffStage(stageNames: string[]): Promise<string[]> {
+  async stageContacts(stageNames: string[]): Promise<Set<string>> {
     const ids = await this.stageIds(stageNames);
     const contacts = new Set<string>();
     for (const stageId of ids) {
@@ -161,6 +161,21 @@ export class Setter {
         if (contactId) contacts.add(contactId);
       }
     }
+    return contacts;
+  }
+
+  /** Lists who a kickoff would text, by name, without queuing anything. */
+  async previewStage(stageNames: string[]): Promise<{ id: string; name: string }[]> {
+    const out: { id: string; name: string }[] = [];
+    for (const id of await this.stageContacts(stageNames)) {
+      const c = await this.ghl.getContact(id).catch(() => null);
+      out.push({ id, name: [c?.firstName, c?.lastName].filter(Boolean).join(" ") || "(no name)" });
+    }
+    return out;
+  }
+
+  async kickoffStage(stageNames: string[]): Promise<string[]> {
+    const contacts = await this.stageContacts(stageNames);
     // Safety: a stage with this many leads means the filter went wrong. Never blast a big list.
     if (contacts.size > this.cfg.KICKOFF_MAX) {
       throw new Error(`refusing: ${contacts.size} leads found, more than the limit of ${this.cfg.KICKOFF_MAX}. Nothing was queued.`);
